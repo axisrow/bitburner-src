@@ -1,0 +1,19 @@
+{
+  "base": "5b36fe243bf74d3b667a9224f3a8579e61b24f28",
+  "ui_strings": 87,
+  "guide_count": 11,
+  "guides": [
+    "en/advanced/corporation/miscellany.md",
+    "en/basic/codingcontracts.md",
+    "en/basic/programs.md",
+    "en/basic/scripts.md",
+    "en/basic/terminal.md",
+    "en/changelog.md",
+    "en/help/getting_started.md",
+    "en/programming/game_frozen.md",
+    "en/programming/hackingalgorithms.md",
+    "en/programming/learn.md",
+    "en/programming/remote_api.md"
+  ],
+  "api_pages": 0
+}
