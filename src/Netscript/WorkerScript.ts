@@ -127,11 +127,11 @@ export class WorkerScript {
   log(func: string, txt: () => string): void {
     if (this.shouldLog(func)) {
       if (func && txt) {
-        this.scriptRef.log(`${func}: ${txt()}`);
+        this.scriptRef.log(`${func}: ${txt()}`, true);
       } else if (func) {
-        this.scriptRef.log(func);
+        this.scriptRef.log(func, true);
       } else {
-        this.scriptRef.log(txt());
+        this.scriptRef.log(txt(), true);
       }
     }
   }

@@ -1,0 +1,48 @@
+{
+  "shared": {
+    "**Signature:**": "**Сигнатура:**",
+    "## Parameters": "<h2 id=\"parameters\">Параметры</h2>",
+    "Parameter": "Параметр",
+    "Type": "Тип",
+    "Description": "Описание",
+    "_(Optional)_ Optional parameters for configuring function behavior.": "_(Необязательно)_ Параметры, меняющие поведение функции.",
+    "**Returns:**": "**Возвращаемое значение:**",
+    "## Remarks": "<h2 id=\"remarks\">Примечания</h2>",
+    "RAM cost: 0.1 GB": "Расход ОЗУ: 0.1 GB",
+    "RAM cost: 0.15 GB": "Расход ОЗУ: 0.15 GB",
+    "## Example": "<h2 id=\"example\">Пример</h2>"
+  },
+  "pages": {
+    "nsDoc/bitburner.ns.hack.md": {
+      "Steal a server's money.": "Крадет деньги с сервера.",
+      "_(Optional)_ Hostname/IP of the target server to hack. Optional. Defaults to current server if not provided.": "_(Необязательно)_ Имя хоста или IP-адрес сервера, который нужно взломать. По умолчанию используется текущий сервер.",
+      "A promise that resolves to the amount of money stolen (which is zero if the hack is unsuccessful).": "Промис, который возвращает сумму украденных денег (ноль при неудачном взломе).",
+      "Function that is used to try and hack servers to steal money and gain hacking experience. The runtime for this command depends on your hacking level and the target server’s security level when this function is called. In order to hack a server you must first gain root access to that server and also have the required hacking level.": "Пытается взломать сервер, чтобы украсть деньги и получить опыт взлома. Время выполнения зависит от вашего уровня взлома и уровня защиты сервера в момент вызова. Для взлома нужны root-доступ к серверу и достаточный уровень взлома.",
+      "A script can hack a server from anywhere. It does not need to be running on the same server to hack that server. For example, you can create a script that hacks the `foodnstuff` server and run that script on any server in the game.": "Скрипт может взламывать серверы откуда угодно. Например, скрипт для взлома `foodnstuff` можно запустить на любом сервере в игре.",
+      "A successful `hack()` on a server will raise that server’s security level by 0.002 per thread. You can use [hackAnalyzeSecurity](./bitburner.ns.hackanalyzesecurity.md) to calculate the security increase for a number of threads.": "Успешный вызов `hack()` повышает уровень защиты сервера на 0.002 за поток. Чтобы рассчитать прирост защиты для заданного числа потоков, используйте [hackAnalyzeSecurity](./bitburner.ns.hackanalyzesecurity.md)."
+    },
+    "nsDoc/bitburner.ns.grow.md": {
+      "Spoof money in a server's bank account, increasing the amount available.": "Подделывает баланс банковского счета сервера, увеличивая доступную сумму.",
+      "_(Optional)_ Hostname/IP of the target server to grow. Optional. Defaults to current server if not provided.": "_(Необязательно)_ Имя хоста или IP-адрес сервера, на котором нужно увеличить запас денег. По умолчанию используется текущий сервер.",
+      "The total effective multiplier that was applied to the server's money (after both additive and multiplicative growth).": "Итоговый коэффициент роста суммы денег на сервере с учетом прибавления и умножения.",
+      "Use your hacking skills to increase the amount of money available on a server.": "Использует навык взлома, чтобы увеличить запас денег на сервере.",
+      "Once the grow is complete, $1 is added to the server's available money for every script thread. This additive growth allows for rescuing a server even after it is emptied.": "По завершении операции к запасу денег на сервере прибавляется $1 за каждый поток скрипта. Это позволяет пополнить запас, даже если на сервере не осталось денег.",
+      "After this addition, the thread count is also used to determine a multiplier, which the server's money is then multiplied by.": "Затем полученная сумма умножается на коэффициент, который также зависит от числа потоков.",
+      "The multiplier scales exponentially with thread count, and its base depends on the server's security level and in inherent \"growth\" statistic that varies between different servers.": "Множитель растет экспоненциально с числом потоков. Основание степени зависит от уровня защиты сервера и его собственного показателя роста, который различается у разных серверов.",
+      "[getServerGrowth](./bitburner.ns.getservergrowth.md) can be used to check the inherent growth statistic of a server.": "[getServerGrowth](./bitburner.ns.getservergrowth.md) показывает собственный показатель роста сервера.",
+      "[growthAnalyze](./bitburner.ns.growthanalyze.md) can be used to determine the number of threads needed for a specified multiplicative portion of server growth.": "[growthAnalyze](./bitburner.ns.growthanalyze.md) рассчитывает число потоков, необходимое для заданного множителя роста.",
+      "To determine the effect of a single grow, obtain access to the Formulas API and use [formulas.hacking.growPercent](./bitburner.hackingformulas.growamount.md)<!-- -->, or invert [growthAnalyze](./bitburner.ns.growthanalyze.md)<!-- -->.": "Чтобы рассчитать эффект одного вызова, получите доступ к Formulas API и используйте [formulas.hacking.growPercent](./bitburner.hackingformulas.growamount.md)<!-- --> или выполните обратный расчет по [growthAnalyze](./bitburner.ns.growthanalyze.md)<!-- -->.",
+      "To determine how many threads are needed to return a server to max money, obtain access to the Formulas API and use [formulas.hacking.growThreads](./bitburner.hackingformulas.growthreads.md)<!-- -->, or [NS.growthAnalyze()](./bitburner.ns.growthanalyze.md) \\*if\\* the server will be at the same security in the future.": "Чтобы рассчитать, сколько потоков нужно для восстановления максимального запаса денег, получите доступ к Formulas API и используйте [formulas.hacking.growThreads](./bitburner.hackingformulas.growthreads.md)<!-- -->. Если уровень защиты не изменится, можно использовать [NS.growthAnalyze()](./bitburner.ns.growthanalyze.md).",
+      "Like [hack](./bitburner.ns.hack.md)<!-- -->, `grow` can be called on any hackable server, regardless of where the script is running. Hackable servers are any servers not owned by the player.": "Как и [hack](./bitburner.ns.hack.md)<!-- -->, `grow` можно вызвать на любом сервере, доступном для взлома, независимо от того, где запущен скрипт. Доступными для взлома считаются все серверы, которые не принадлежат игроку.",
+      "The grow() command requires root access to the target server, but there is no required hacking level to run the command. It also raises the security level of the target server based on the number of threads. The security increase can be determined using [growthAnalyzeSecurity](./bitburner.ns.growthanalyzesecurity.md)<!-- -->.": "Для вызова grow() нужен root-доступ к целевому серверу, но минимального уровня взлома нет. Функция также повышает уровень защиты сервера в зависимости от числа потоков. Прирост защиты можно рассчитать с помощью [growthAnalyzeSecurity](./bitburner.ns.growthanalyzesecurity.md)<!-- -->."
+    },
+    "nsDoc/bitburner.ns.weaken.md": {
+      "Reduce a server's security level.": "Снижает уровень защиты сервера.",
+      "_(Optional)_ Hostname/IP of the target server to weaken. Optional. Defaults to current server if not provided.": "_(Необязательно)_ Имя хоста или IP-адрес сервера, защиту которого нужно ослабить. По умолчанию используется текущий сервер.",
+      "A promise that resolves to the value by which security was reduced.": "Промис, который возвращает величину снижения защиты.",
+      "Use your hacking skills to attack a server’s security, lowering the server’s security level. The runtime for this function depends on your hacking level and the target server’s security level when this function is called.": "Использует навык взлома, чтобы снизить уровень защиты сервера. Время выполнения зависит от вашего уровня взлома и уровня защиты целевого сервера в момент вызова.",
+      "This function usually lowers the security level of the target server by 0.05 per thread, and only in unusual situations does it do less. Use [weakenAnalyze](./bitburner.ns.weakenanalyze.md) to determine the exact value.": "Обычно функция снижает уровень защиты цели на 0.05 за поток. В редких случаях снижение меньше. Точное значение можно рассчитать с помощью [weakenAnalyze](./bitburner.ns.weakenanalyze.md).",
+      "Like [hack](./bitburner.ns.hack.md) and [grow](./bitburner.ns.grow.md)<!-- -->, `weaken` can be called on any server, regardless of where the script is running. This function requires root access to the target server, but there is no required hacking level to run the function.": "Как и [hack](./bitburner.ns.hack.md) и [grow](./bitburner.ns.grow.md)<!-- -->, `weaken` можно вызвать на любом сервере, независимо от того, где запущен скрипт. Нужен root-доступ к целевому серверу, но минимального уровня взлома нет."
+    }
+  }
+}

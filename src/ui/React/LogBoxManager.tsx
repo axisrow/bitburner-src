@@ -23,6 +23,7 @@ import { findRunningScriptByPid } from "../../Script/ScriptHelpers";
 import { debounce } from "lodash";
 import { Settings } from "../../Settings/Settings";
 import { ANSIITypography } from "./ANSIITypography";
+import { translateBuiltinScriptLog } from "./translateBuiltinScriptLog";
 import { useRerender } from "./hooks";
 import { dialogBoxCreate } from "./DialogBox";
 import { makeStyles } from "tss-react/mui";
@@ -403,7 +404,7 @@ function LogWindow({ hidden, script, onClose }: LogWindowProps): React.ReactElem
               ref={textArea}
               onKeyDown={textAreaKeyDown}
             >
-              <div style={{ display: "flex", flexDirection: "column" }}>
+              <div data-script-log style={{ display: "flex", flexDirection: "column" }}>
                 {script.logs.map(
                   (line: React.ReactNode, i: number): React.ReactNode =>
                     typeof line !== "string" ? (
@@ -411,7 +412,11 @@ function LogWindow({ hidden, script, onClose }: LogWindowProps): React.ReactElem
                     ) : (
                       <ANSIITypography
                         key={i}
-                        text={line}
+                        text={translateBuiltinScriptLog(
+                          line,
+                          script.isBuiltInLog(i),
+                          document.documentElement.lang === "ru" || Settings.Locale === "ru",
+                        )}
                         color={helpers.getTextColor(line)}
                         styles={{
                           fontSize: propsRef.current.fontSize ?? Settings.styles.tailFontSize,

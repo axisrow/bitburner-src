@@ -62,7 +62,7 @@ const PreReqs = (props: IPreReqsProps): React.ReactElement => {
         ) : (
           <>
             <Report fontSize="small" sx={{ mr: 1 }} />
-            Missing {props.aug.prereqs.length - ownedPreReqs.length} pre-requisite(s)
+            {`Missing ${props.aug.prereqs.length - ownedPreReqs.length} pre-requisite(s)`}
           </>
         )}
       </Typography>

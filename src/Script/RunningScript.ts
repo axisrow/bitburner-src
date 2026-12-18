@@ -31,6 +31,7 @@ export class RunningScript {
 
   // This script's logs. An array of log entries
   logs: React.ReactNode[] = [];
+  #builtInLogs: boolean[] = [];
 
   // Flag indicating whether the logs have been updated since
   // the last time the UI was updated
@@ -105,9 +106,10 @@ export class RunningScript {
     return `${this.filename} ${this.args.join(" ")}`;
   }
 
-  log(txt: React.ReactNode): void {
+  log(txt: React.ReactNode, builtIn = false): void {
     if (this.logs.length > Settings.MaxLogCapacity) {
       this.logs.shift();
+      this.#builtInLogs.shift();
     }
 
     let logEntry = txt;
@@ -116,7 +118,12 @@ export class RunningScript {
     }
 
     this.logs.push(logEntry);
+    this.#builtInLogs.push(builtIn);
     this.logUpd = true;
+  }
+
+  isBuiltInLog(index: number): boolean {
+    return this.#builtInLogs[index] === true;
   }
 
   displayLog(): void {
@@ -131,6 +138,7 @@ export class RunningScript {
 
   clearLog(): void {
     this.logs.length = 0;
+    this.#builtInLogs.length = 0;
   }
 
   // Update the moneyStolen and numTimesHack maps when hacking

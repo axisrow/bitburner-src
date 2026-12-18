@@ -3,6 +3,14 @@ import { EventEmitter } from "../utils/EventEmitter";
 import MathNotationOutput from "./data/MathNotationOutput.json";
 
 export const resolvePage = (title: string): { pageName: string | null; pageContent: string } => {
+  if (document.documentElement.lang === "ru") {
+    const pages = (globalThis as typeof globalThis & { bitburnerRussianDocs?: Record<string, string> })
+      .bitburnerRussianDocs;
+    const key = title.startsWith("nsDoc/") || title.startsWith("en/") ? title : "en/" + title;
+    if (pages && Object.hasOwn(pages, key) && typeof pages[key] === "string") {
+      return { pageName: key, pageContent: pages[key] };
+    }
+  }
   const lang = new Intl.Locale(navigator.language).language;
   const fallbackLang = "en"; // For untranslated languages
   let pageContent = null;
