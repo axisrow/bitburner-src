@@ -1,7 +1,7 @@
 # Русские тексты для Bitburner 3.0.2
 
 Снимок собственных переводов для коммита `5b36fe243bf74d3b667a9224f3a8579e61b24f28`:
-118 строк интерфейса и 11 страниц документации.
+218 точных строк интерфейса и 11 страниц документации.
 В пилот API входят страницы `hack`, `grow` и `weaken`.
 
 - `ui.json` — соответствие точных английских строк русским.
@@ -36,6 +36,11 @@ python3 -I -B localization/ru/merge-memasevich.py \
   "$HOME/Downloads/Bitburner-RU-v0.2.5.zip" "$work/merged"
 node localization/ru/check-notifications.cjs "$work/merged/ru-ui.js"
 node localization/ru/check-augmentation-effects.cjs "$work/merged/ru-ui.js"
+node localization/ru/check-donation-screen.cjs "$work/merged/ui.json"
+node localization/ru/check-priority-ui.cjs "$work/merged/ui.json"
+# После npm ci: React 17 + jsdom, реальная форма DOM-фрагментов из TSX.
+node localization/ru/check-priority-dom.cjs "$work/merged/ui.json"
+node localization/ru/check-p2-ui.cjs "$work/merged/ui.json"
 python3 -I -B localization/ru/merge-api-pilot.py \
   "$work/merged/docs.json" "$work/merged/docs-with-api.json"
 ```
