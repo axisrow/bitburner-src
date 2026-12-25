@@ -74,6 +74,7 @@ for(const [value,localized] of Object.entries(labels)){
   scan(root);
   check(display.textContent,localized,'selected '+value);
   check(input.value,value,'unchanged value '+value);
+  check(root.querySelector('p.MuiTypography-root').textContent,'Перенос строк: ','word wrap label');
   checkStable('selected '+value);
 }
 let selectedChange;
@@ -125,6 +126,8 @@ for(let i=0;i<5;i++){
   const name=expNames[i],value=earnings[expKeys[i]];
   check(initialClass.textContent.includes(value+' опыта '+name),true,'class '+name);
 }
+check(initialClass.textContent.includes('Всего заработано: '),true,'class header');
+check(initialClass.textContent.includes('1.2k опыта взлома'),true,'class hacking row');
 checkStable('class dialog');
 const factionFragment=load('src/Work/FactionWork.tsx').match(/dialogBoxCreate\(\s*(<>[\s\S]*?<\/>),/)[1];
 const Reputation=({reputation})=>React.createElement('span',null,reputation);
@@ -132,6 +135,7 @@ for(const name of ['CyberSec','Strength','Tian Di Hui']){
   render('<Typography component="span">'+factionFragment+'</Typography>',{getFaction:()=>({name,playerReputation:'10.3k'}),Reputation});
   scan(root);const span=root.querySelector('.MuiTypography-root');
   check(span.textContent.startsWith('Вы работали на фракцию '+name+'.'),true,'faction '+name);
+  check(span.textContent.includes('Теперь у нее в сумме 10.3k репутации.'),true,'faction total');
   check(span.querySelector('span').textContent,'10.3k','faction reputation preserved');
   checkStable('faction '+name);
 }

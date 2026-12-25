@@ -205,16 +205,17 @@
     if(!parent.matches?.('span.MuiTypography-root') || !parent.childNodes)return false;
     const children=Array.from(parent.childNodes);
     const expPairs=[
-      [' hacking exp ',translate(' hacking exp ')],
+      [' hacking exp ',' опыта взлома '],
       [' strength exp ',' опыта силы '], [' defense exp ',' опыта защиты '],
       [' dexterity exp ',' опыта ловкости '], [' agility exp ',' опыта проворства '],
       [' charisma exp',' опыта харизмы']
     ];
     const rows=children.slice(-18);
     const header=children[children.length-20], headerBreak=children[children.length-19];
-    if(rows.length===18 && textIs(header,'You earned a total of: ',translate('You earned a total of: ')) && tagIs(headerBreak,'BR') &&
+    if(rows.length===18 && textIs(header,'You earned a total of: ','Всего заработано: ') && tagIs(headerBreak,'BR') &&
        expPairs.every((p,i)=>rows[3*i].nodeType===3 && textIs(rows[3*i+1],...p) && tagIs(rows[3*i+2],'BR'))){
-      for(let i=1;i<expPairs.length;i++){
+      if(node===header && node.nodeValue==='You earned a total of: '){node.nodeValue='Всего заработано: ';return true;}
+      for(let i=0;i<expPairs.length;i++){
         if(node===rows[3*i+1]){
           if(node.nodeValue===expPairs[i][0])node.nodeValue=expPairs[i][1];
           return true;
@@ -223,10 +224,12 @@
     }
     if(children.length===7 && textIs(children[0],'You worked for ','Вы работали на фракцию ') &&
        children[1].nodeType===3 && textIs(children[2],'.') && tagIs(children[3],'BR') &&
-       textIs(children[4],'They now have a total of ',translate('They now have a total of ')) &&
-       tagIs(children[5],'SPAN') && textIs(children[6],' reputation.',translate(' reputation.')) &&
-       (node===children[0]||node===children[1])){
+       textIs(children[4],'They now have a total of ','Теперь у нее в сумме ') &&
+       tagIs(children[5],'SPAN') && textIs(children[6],' reputation.',' репутации.') &&
+       (node===children[0]||node===children[1]||node===children[4]||node===children[6])){
       if(node===children[0]&&node.nodeValue==='You worked for ')node.nodeValue='Вы работали на фракцию ';
+      if(node===children[4]&&node.nodeValue==='They now have a total of ')node.nodeValue='Теперь у нее в сумме ';
+      if(node===children[6]&&node.nodeValue===' reputation.')node.nodeValue=' репутации.';
       return true;
     }
     return false;

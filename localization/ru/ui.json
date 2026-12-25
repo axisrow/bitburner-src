@@ -216,5 +216,6 @@
   "Here you can purchase Hacknet Servers, an upgraded version of the Hacknet Node. Hacknet Servers perform computations and operations on the network, earning you hashes. Hashes can be spent on a variety of upgrades.": "Здесь можно купить серверы Hacknet — улучшенную версию узлов Hacknet. Серверы Hacknet выполняют вычисления и операции в сети, принося вам хеши. Хеши можно потратить на различные улучшения.",
   "Hacknet Servers can be used to run scripts, just like regular servers. However, running scripts on a Hacknet Server reduces its hash rate by the percentage of its RAM you use.": "На серверах Hacknet можно запускать скрипты, как и на обычных серверах. Однако скорость получения хешей на сервере Hacknet снижается на долю занятой оперативной памяти.",
   "Edit custom theme": "Изменить свою тему",
-  "Search for server": "Поиск сервера"
+  "Search for server": "Поиск сервера",
+  "Word wrap:": "Перенос строк:"
 }
