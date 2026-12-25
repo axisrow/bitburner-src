@@ -71,6 +71,7 @@
       return l + 'Эффекты:\n' + stats.join('\n') + r;
     }
     const patterns=[
+      [/^Currently accumulated (\d+) donations\.$/u,(_,n)=>'Всего донаций: '+n+' шт.'],
       [/^You've finished creating ([\w.-]+)!\nThe new program can be found on your home computer\.$/u,(_,name)=>'Вы создали '+name+'!\nПрограмма доступна на домашнем компьютере.'],
       [/^This special augmentation can be leveled up infinitely\. Each level of this augmentation increases MOST multipliers by 1% \(\+([\d.,]+)%\), stacking multiplicatively\.$/u,(_,bonus)=>'Эту аугментацию можно улучшать бесконечно. Каждый уровень повышает большинство множителей на 1% (бонус: '+bonus+'%). Эффекты уровней перемножаются.'],
       [/^You slowly drift to sleep as scientists put you under in order to install the following Augmentations:\n([\s\S]+?)\n\nYou wake up in your home\.\.\. you feel different\.\.\.$/u,(_,list)=>'Вы засыпаете под наркозом. Учёные устанавливают аугментации:\n'+list+'\n\nВы просыпаетесь дома и чувствуете перемены.'],
@@ -100,15 +101,149 @@
     for(const [re,sub] of patterns) if(re.test(body))return l+body.replace(re,sub)+r;
     return s;
   }
+  // These short fragments are not standalone dictionary keys. Match the actual
+  // source sibling layout instead, keeping user-provided filenames and values.
+  const textIs = (node, ...values) => node?.nodeType===3 && values.includes(node.nodeValue);
+  const tagIs = (node, tag) => node?.nodeType===1 && node.tagName===tag;
+  function transContext(node){
+    const parent=node.parentElement;
+    const container=parent.tagName==='STRONG'?parent.parentElement:parent;
+    if(!container?.childNodes||!['P','DIV'].includes(container.tagName)||container.closest(exclude))return false;
+    const children=Array.from(container.childNodes);
+    for(let i=0;i+2<children.length;i++){
+      const [before,strong,after]=children.slice(i,i+3);
+      if(!tagIs(strong,'STRONG')||strong.childNodes.length!==1)continue;
+      const emphasis=strong.childNodes[0];
+      if(![before,emphasis,after].includes(node))continue;
+      if(textIs(before,'This will ','Это ') && textIs(emphasis,'overwrite','перезапишет') &&
+         textIs(after,' your current game. Back it up first!',' текущую игру. Сначала сделайте резервную копию!')){
+        if(before.nodeValue!=='Это ')before.nodeValue='Это ';
+        if(emphasis.nodeValue!=='перезапишет')emphasis.nodeValue='перезапишет';
+        if(after.nodeValue!==' текущую игру. Сначала сделайте резервную копию!')after.nodeValue=' текущую игру. Сначала сделайте резервную копию!';
+        return true;
+      }
+      if(textIs(before,'Importing a new game will ','Импорт новой игры ') &&
+         textIs(emphasis,'completely wipe','полностью стереть','полностью удалит') &&
+         textIs(after,' the current data!',' текущие данные!')){
+        if(before.nodeValue!=='Импорт новой игры ')before.nodeValue='Импорт новой игры ';
+        if(emphasis.nodeValue!=='полностью удалит')emphasis.nodeValue='полностью удалит';
+        if(after.nodeValue!==' текущие данные!')after.nodeValue=' текущие данные!';
+        return true;
+      }
+    }
+    // AutoexecInput renders a Typography inside a MUI tooltip, with the
+    // parsed command as its own text node. Translate only the suffix, never
+    // the command, even when it happens to equal a dictionary label.
+    if(parent.tagName==='P' && parent.closest('.MuiTooltip-tooltip') && children.every(n=>n.nodeType===3)){
+      const suffixes=[
+        ['" is invalid for a script name (maybe missing suffix?)','" — недопустимое имя скрипта (возможно, отсутствует расширение?)'],
+        [' does not exist!',' не существует!'],
+        [' has errors!',' содержит ошибки!'],
+      ];
+      for(const [en,ru] of suffixes){
+        const quoted=en.startsWith('"');
+        const suffix=children[children.length-1];
+        const shape=quoted?children.length===3&&textIs(children[0],'"'):children.length===2;
+        if(shape && textIs(suffix,en,ru)){
+          if(suffix.nodeValue===en)suffix.nodeValue=ru;
+          return true;
+        }
+      }
+    }
+    // PurchaseServerModal renders capacity as text, Money as a span, and
+    // the question mark separately. The short "of RAM for" is unsafe globally.
+    if(parent.tagName==='P' && (children.length===5||children.length===6)){
+      const [before,ram,after]=children;
+      const price=children[children.length-2],question=children[children.length-1];
+      const hasWhitespace=children.length===6;
+      if(textIs(before,'Would you like to purchase a new cloud server with ','Купить новый облачный сервер с ') &&
+         ram.nodeType===3 && textIs(after,' of RAM for',' of RAM for ',' RAM за',' RAM за ') &&
+         (!hasWhitespace||textIs(children[3],' ')) && tagIs(price,'SPAN') && textIs(question,'?') &&
+         [before,ram,after,question].includes(node)){
+        if(before.nodeValue!=='Купить новый облачный сервер с ')before.nodeValue='Купить новый облачный сервер с ';
+        const tail=hasWhitespace?' RAM за':' RAM за ';
+        if(after.nodeValue!==tail)after.nodeValue=tail;
+        return true;
+      }
+    }
+    return false;
+  }
+  const wrapLabels=new Map([
+    ['off',['Off','Выкл.']], ['on',['On','Вкл.']], ['bounded',['Bounded','Ограниченный']]
+  ]);
+  function isWordWrapSelect(display){
+    const wrapper=display?.parentElement;
+    const label=wrapper?.previousElementSibling;
+    return Boolean(display?.matches?.('.MuiSelect-select[role=combobox]') && label?.matches('p.MuiTypography-root') &&
+      ['Word wrap:',translate('Word wrap:')].includes(label.textContent.trim()) &&
+      wrapper.querySelector('input.MuiSelect-nativeInput'));
+  }
+  function transP2Context(node){
+    const parent=node.parentElement;
+    // OptionsModal's Select has a label next to its input. MUI's portal menu
+    // identifies its owning Select via aria-controls. Never translate bare
+    // "On"/"Off", or change the option values used by the editor.
+    let pair;
+    if(isWordWrapSelect(parent)){
+      pair=wrapLabels.get(parent.parentElement.querySelector('input.MuiSelect-nativeInput').value);
+    }else if(parent.matches?.('li.MuiMenuItem-root[role=option]')){
+      const list=parent.parentElement;
+      if(list?.matches('[role=listbox]') && list.id &&
+         Array.from(list.children).map(e=>e.getAttribute('data-value')).join(',')==='off,on,bounded,wordWrapColumn' &&
+         Array.from(list.ownerDocument.querySelectorAll('.MuiSelect-select[role=combobox]')).some(e=>
+           e.getAttribute('aria-controls')===list.id && isWordWrapSelect(e))){
+        pair=wrapLabels.get(parent.getAttribute('data-value'));
+      }
+    }
+    if(pair && textIs(node,...pair)){
+      if(node.nodeValue===pair[0])node.nodeValue=pair[1];
+      return true;
+    }
+    // AlertManager renders the exact ClassWork/FactionWork JSX fragments in
+    // one Typography span. Match every adjacent row or the complete faction
+    // prefix/value/reputation shape; standalone fragments aren't translated.
+    if(!parent.matches?.('span.MuiTypography-root') || !parent.childNodes)return false;
+    const children=Array.from(parent.childNodes);
+    const expPairs=[
+      [' hacking exp ',' опыта взлома '],
+      [' strength exp ',' опыта силы '], [' defense exp ',' опыта защиты '],
+      [' dexterity exp ',' опыта ловкости '], [' agility exp ',' опыта проворства '],
+      [' charisma exp',' опыта харизмы']
+    ];
+    const rows=children.slice(-18);
+    const header=children[children.length-20], headerBreak=children[children.length-19];
+    if(rows.length===18 && textIs(header,'You earned a total of: ','Всего заработано: ') && tagIs(headerBreak,'BR') &&
+       expPairs.every((p,i)=>rows[3*i].nodeType===3 && textIs(rows[3*i+1],...p) && tagIs(rows[3*i+2],'BR'))){
+      if(node===header && node.nodeValue==='You earned a total of: '){node.nodeValue='Всего заработано: ';return true;}
+      for(let i=0;i<expPairs.length;i++){
+        if(node===rows[3*i+1]){
+          if(node.nodeValue===expPairs[i][0])node.nodeValue=expPairs[i][1];
+          return true;
+        }
+      }
+    }
+    if(children.length===7 && textIs(children[0],'You worked for ','Вы работали на фракцию ') &&
+       children[1].nodeType===3 && textIs(children[2],'.') && tagIs(children[3],'BR') &&
+       textIs(children[4],'They now have a total of ','Теперь у нее в сумме ') &&
+       tagIs(children[5],'SPAN') && textIs(children[6],' reputation.',' репутации.') &&
+       (node===children[0]||node===children[1]||node===children[4]||node===children[6])){
+      if(node===children[0]&&node.nodeValue==='You worked for ')node.nodeValue='Вы работали на фракцию ';
+      if(node===children[4]&&node.nodeValue==='They now have a total of ')node.nodeValue='Теперь у нее в сумме ';
+      if(node===children[6]&&node.nodeValue===' reputation.')node.nodeValue=' репутации.';
+      return true;
+    }
+    return false;
+  }
   function transNode(node){
     if(node.nodeType!==3||!node.parentElement||node.parentElement.closest(exclude))return;
+    if(transP2Context(node)||transContext(node))return;
     const a=node.nodeValue,b=translate(a);
     if(a!==b)node.nodeValue=b;
   }
   function transPlaceholder(node){
     if(!node.matches(placeholderSelector)||node.closest(protectedPlaceholderContext))return;
     const placeholder=node.getAttribute('placeholder');
-    if(gamePlaceholders.has(placeholder)){
+    if(gamePlaceholders.has(placeholder)||(placeholder==='Search for server'&&node.matches('input.MuiAutocomplete-input'))){
       const localized=ru.get(placeholder);
       if(localized&&localized!==placeholder)node.setAttribute('placeholder',localized);
     }
