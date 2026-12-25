@@ -41,6 +41,12 @@ async function main() {
     if (await skip.isVisible()) await skip.click();
     assert.equal(await page.evaluate(()=>!!globalThis.bitburnerRussianDocs),localized);
     assert.equal(await page.evaluate(()=>document.documentElement.lang==="ru"),localized);
+    // Same user-visible collapse in both languages: the floating overview otherwise covers text in both versions.
+    const expanded=page.locator('button[aria-label="expand or collapse character overview"] svg[data-testid="KeyboardArrowUpIcon"]');
+    if(await expanded.isVisible()) {
+      await expanded.click();
+      await page.locator('button[aria-label="expand or collapse character overview"] svg[data-testid="KeyboardArrowDownIcon"]').waitFor({state:"visible"});
+    }
   }
   const en = await fresh();
   const ru = await fresh();
@@ -66,10 +72,14 @@ async function main() {
     // Only the fresh browser game's synthetic state, not disk or an imported save.
     await ru.page.evaluate(()=>Bitburner.Player.augmentations.push({name:"NeuroFlux Governor",level:1}));
     await nav(ru.page,"Аугментации");
-    await see(ru.page.getByRole("button",{name:"По алфавиту",exact:true}),"augmentation sort by name");
-    await see(ru.page.getByRole("button",{name:"По времени получения",exact:true}),"augmentation sort by acquisition");
-    await ru.page.getByRole("button",{name:"По алфавиту",exact:true}).click();
-    await ru.page.getByRole("button",{name:"По времени получения",exact:true}).click();
+    // MUI Tooltips set accessible names to their tooltip descriptions; assert the actual visible button labels.
+    const sortName=ru.page.locator("button").filter({hasText:/^По алфавиту$/});
+    const sortTime=ru.page.locator("button").filter({hasText:/^По времени получения$/});
+    await see(sortName,"augmentation sort by name");
+    await see(sortTime,"augmentation sort by acquisition");
+    await sortName.click();
+    await sortTime.click();
+    await ru.page.mouse.move(10,980);
     const neuro = ru.page.locator("p").filter({hasText:"Эффект NeuroFlux Governor растет благодаря реальному донорству крови игроками."}).first();
     await see(neuro,"translated split NeuroFlux notice");
     await shot(ru.page,"03-ru-augmentations");
@@ -79,7 +89,7 @@ async function main() {
     const count=await see(ru.page.getByText(/Всего донаций:\s*\d+\s*шт\./).first(),"donation count and preserved number");
     assert.match(await count.innerText(),/Всего донаций:\s*\d+\s*шт\./);
     await shot(ru.page,"04-ru-donation");
-    await ru.page.keyboard.press("Escape");
+    await ru.page.locator('.MuiModal-root:visible button:has(svg[data-testid="CloseIcon"])').first().click();
     // Test actual Monaco settings screen (no editing or executing a script).
     await nav(ru.page,"Терминал");
     const terminal=ru.page.locator("#terminal-input");
