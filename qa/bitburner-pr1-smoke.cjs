@@ -37,7 +37,7 @@ async function main() {
     await page.goto(origin+(localized?"/ru-preview.html":"/index.html"),{waitUntil:"domcontentloaded"});
     await page.getByText("Bitburner v3.0.2",{exact:true}).first().waitFor();
     await page.waitForFunction(()=>!!globalThis.Bitburner?.Player);
-    const skip=page.getByRole("button",{name:localized?/выйти из обучения|пропустить/i:/skip tutorial|skip/i}).first();
+    const skip=page.getByRole("button",{name:localized?/выйти из обучения|пропустить/i:/exit tutorial|skip tutorial|skip/i}).first();
     if (await skip.isVisible()) await skip.click();
     assert.equal(await page.evaluate(()=>!!globalThis.bitburnerRussianDocs),localized);
     assert.equal(await page.evaluate(()=>document.documentElement.lang==="ru"),localized);
@@ -81,7 +81,10 @@ async function main() {
     await shot(ru.page,"04-ru-donation");
     await ru.page.keyboard.press("Escape");
     // Test actual Monaco settings screen (no editing or executing a script).
-    await nav(ru.page,"Редактор скриптов");
+    await nav(ru.page,"Терминал");
+    const terminal=ru.page.locator("#terminal-input");
+    await terminal.fill("nano qa-pr1-acceptance.js");
+    await terminal.press("Enter");
     await ru.page.locator("button").filter({hasText:/^Настройки$/}).first().click();
     await see(ru.page.getByRole("button",{name:"Изменить свою тему",exact:true}),"editor custom theme button");
     const row=ru.page.locator("p").filter({hasText:/^(Перенос строк:|Word wrap:)\s*$/}).locator("..");
