@@ -1,0 +1,91 @@
+name: Linux Russian PR1 acceptance
+on:
+  push:
+    branches: ['dot/qa/pr1-linux-20261225']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BB_SOURCE_SHA: a806e12c07bb27a0b2085042e75f22d5bd482381
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - name: Checkout isolated QA harness
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact unchanged PR1 source
+        uses: actions/checkout@v4
+        with:
+          ref: a806e12c07bb27a0b2085042e75f22d5bd482381
+          path: exact-source
+          persist-credentials: false
+      - name: Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: exact-source/package-lock.json
+      - name: Verify source and install locked dependencies
+        working-directory: exact-source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BB_SOURCE_SHA"
+          npm ci --no-audit --no-fund
+      - name: Assemble pinned Russian overlay and run source regressions
+        working-directory: exact-source
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/bitburner-pr1-overlay"
+          mkdir -p "$work"
+          zip="$work/Bitburner-RU-v0.2.5.zip"
+          curl --fail --location --retry 2 -o "$zip" "$(node -p 'require("./localization/ru/memasevich.json").url')"
+          echo "16485d23b17d48a48463bfbf8d7916894d7a19315749e797d7da95a03e86c3f3  $zip" | sha256sum --check
+          python3 -I -B localization/ru/merge-memasevich.py "$zip" "$work/merged"
+          node --check "$work/merged/ru-ui.js"
+          node localization/ru/check-notifications.cjs "$work/merged/ru-ui.js"
+          node localization/ru/check-augmentation-effects.cjs "$work/merged/ru-ui.js"
+          node localization/ru/check-donation-screen.cjs "$work/merged/ui.json"
+          node localization/ru/check-priority-ui.cjs "$work/merged/ui.json"
+          node localization/ru/check-priority-dom.cjs "$work/merged/ui.json"
+          node localization/ru/check-p2-ui.cjs "$work/merged/ui.json"
+          python3 -I -B localization/ru/merge-api-pilot.py "$work/merged/docs.json" "$work/merged/docs-with-api.json"
+          node localization/ru/check-preview-docs.cjs "$work/merged/docs-with-api.json"
+      - name: Build development preview from exact source
+        working-directory: exact-source
+        run: |
+          set -euo pipefail
+          npm run build:dev
+          work="$RUNNER_TEMP/bitburner-pr1-overlay"
+          cp "$work/merged/ru-ui.js" .app/ru-ui.js
+          { printf 'globalThis.bitburnerRussianDocs = '; cat "$work/merged/docs-with-api.json"; printf ';\n'; } > .app/ru-docs.js
+          sed 's@</head>@<script defer src="./ru-docs.js"></script><script defer src="./ru-ui.js"></script></head>@' .app/index.html > .app/ru-preview.html
+          grep -q 'src="./ru-ui.js"' .app/ru-preview.html
+          ! grep -q 'ru-ui.js' .app/index.html
+          test "$(git rev-parse HEAD)" = "$BB_SOURCE_SHA"
+      - name: Install isolated Playwright 1.60
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/bb-playwright" --no-save --no-audit --no-fund playwright@1.60.0
+          "$RUNNER_TEMP/bb-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real browser acceptance and screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/qa-evidence"
+          printf '%s\n' "$BB_SOURCE_SHA" > "$GITHUB_WORKSPACE/qa-evidence/source-sha.txt"
+          python3 -m http.server 18845 --bind 127.0.0.1 --directory exact-source/.app > "$GITHUB_WORKSPACE/qa-evidence/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..100}; do if curl -fsS http://127.0.0.1:18845/ru-preview.html >/dev/null; then break; fi; sleep .1; done
+          export BB_PLAYWRIGHT="$RUNNER_TEMP/bb-playwright/node_modules/playwright"
+          node qa/bitburner-pr1-smoke.cjs 2>&1 | tee "$GITHUB_WORKSPACE/qa-evidence/browser.log"
+      - name: Upload visual and DOM evidence (no dictionaries or saves)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitburner-pr1-acceptance
+          path: qa-evidence/
+          if-no-files-found: warn
+          retention-days: 7
