@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      BB_SOURCE_SHA: a806e12c07bb27a0b2085042e75f22d5bd482381
+      BB_SOURCE_SHA: 71ef8b6f0ceb357bd401a4352c354dc2decc752f
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
       - name: Checkout isolated QA harness
@@ -19,7 +19,7 @@ jobs:
       - name: Checkout exact unchanged PR1 source
         uses: actions/checkout@v4
         with:
-          ref: a806e12c07bb27a0b2085042e75f22d5bd482381
+          ref: 71ef8b6f0ceb357bd401a4352c354dc2decc752f
           path: exact-source
           persist-credentials: false
       - name: Node 24
