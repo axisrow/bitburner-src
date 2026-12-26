@@ -155,9 +155,11 @@ for(const [marker,expected] of stockCases){
 const wipSrc=load('src/ui/WorkInProgressRoot.tsx');
 const wipFrag=wipSrc.match(/You are currently <b>\{classWork\.getClass\(\)\.youAreCurrently\}<\/b>/);
 assert(wipFrag,'WorkInProgress header changed in source');
-render('<p>'+wipFrag[0]+'</p>',{classWork:{getClass:()=>({youAreCurrently:'training your strength at a gym'})}});
+render('<Typography variant="h6">'+wipFrag[0]+'</Typography>',{classWork:{getClass:()=>({youAreCurrently:'training your strength at a gym'})}});
 scan(root);
-check(root.querySelector('p').textContent,'Вы сейчас тренируете силу в спортзале','WorkInProgress header');
+const wipEl=root.querySelector('h6');
+assert(wipEl,'WorkInProgress h6 not rendered');
+check(wipEl.textContent,'Вы сейчас тренируете силу в спортзале','WorkInProgress header');
 checkStable('WorkInProgress header');
 const sellDivSrc=load('src/Corporation/ui/modals/SellDivisionModal.tsx');
 const sellDivFrag=sellDivSrc.match(/dialogBoxCreate\(\s*(<Typography>[\s\S]*?<\/Typography>)\s*,?\s*\);/);
@@ -169,7 +171,7 @@ render('<div>'+sellDivFrag[1]+'</div>',{
 scan(root);
 const sellDivEl=root.querySelector('div p.MuiTypography-root')||root.querySelector('p.MuiTypography-root');
 assert(sellDivEl,'SellDivision typography not rendered');
-check(sellDivEl.textContent,'Продано Div за $1.000b, теперь есть место для 1 больше департаментов.','sell division dialog');
+check(sellDivEl.textContent,'Продано Div за $1.000b, теперь есть место на 1 деп. больше.','sell division dialog');
 checkStable('sell division dialog');
 const factionFragment=load('src/Work/FactionWork.tsx').match(/dialogBoxCreate\(\s*(<>[\s\S]*?<\/>),/)[1];
 const Reputation=({reputation})=>React.createElement('span',null,reputation);

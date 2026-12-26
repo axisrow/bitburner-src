@@ -9,6 +9,23 @@
   const known = new Set(ru.values());
   const fixed = s => /^(?:[\w./-]+\.(?:js|jsx|ts|tsx|exe|script|lit|txt|msg|json|cct|md)|(?:[\w-]+\/)+[\w.-]+|ns(?:\.[\w]+)+\(?.*)$/u.test(s);
   const ruDuration = s => s.replace(/(\d+) (days?|hours?|minutes?|seconds?)/gu, (_,n,u) => n + ' ' + ({d:'дн.',h:'ч',m:'мин',s:'сек'})[u[0]]);
+  // Class/gym activity phrases, one place for both consumers: the WIP
+  // header uses the present form (dictionary predicate), the ClassWork
+  // finish dialog rewrites to the past form.
+  const workPhrases=new Map([
+    ['studying Computer Science',['изучаете Computer Science','изучали Computer Science']],
+    ['taking a Data Structures course',['проходите курс структур данных','проходили курс структур данных']],
+    ['taking a Networks course',['проходите курс сетей','проходили курс сетей']],
+    ['taking an Algorithms course',['проходите курс алгоритмов','проходили курс алгоритмов']],
+    ['taking a Management course',['проходите курс менеджмента','проходили курс менеджмента']],
+    ['taking a Leadership course',['проходите курс лидерства','проходили курс лидерства']],
+    ['training your strength at a gym',['тренируете силу в спортзале','тренировали силу в спортзале']],
+    ['training your defense at a gym',['тренируете защиту в спортзале','тренировали защиту в спортзале']],
+    ['training your dexterity at a gym',['тренируете ловкость в спортзале','тренировали ловкость в спортзале']],
+    ['training your agility at a gym',['тренируете проворство в спортзале','тренировали проворство в спортзале']]
+  ]);
+  const workCur=new Set([...workPhrases.values()].map(v=>v[0]));
+  const workPast=new Set([...workPhrases.values()].map(v=>v[1]));
   const augmentationEffects = new Map([
     ["all skills", "ко всем навыкам"],
     ["hacking skill", "к навыку взлома"],
@@ -221,13 +238,12 @@
       }
     }
     // WorkInProgress class/gym header: "You are currently <b><activity></b>."
-    // Activity phrases are dictionary predicates; the lead node is not a key.
-    if(parent.tagName==='P' && parent.childNodes.length===2){
+    // rendered in <Typography variant="h6"> — activity phrases are
+    // dictionary predicates; the lead node is not a key.
+    if(parent.tagName==='H6' && parent.childNodes.length===2){
       const [a,b]=parent.childNodes;
-      const wpEN=['studying Computer Science','taking a Data Structures course','taking a Leadership course','taking a Management course','taking a Networks course','taking an Algorithms course','training your agility at a gym','training your defense at a gym','training your dexterity at a gym','training your strength at a gym'];
-      const wpRU=['изучаете Computer Science','проходите курс структур данных','проходите курс лидерства','проходите курс менеджмента','проходите курс сетей','проходите курс алгоритмов','тренируете проворство в спортзале','тренируете защиту в спортзале','тренируете ловкость в спортзале','тренируете силу в спортзале'];
       if(textIs(a,'You are currently ','Вы сейчас ') && tagIs(b,'B') && b.childNodes.length===1 &&
-         (wpEN.includes(b.firstChild?.nodeValue)||wpRU.includes(b.firstChild?.nodeValue)) && node===a){
+         (workPhrases.has(b.firstChild?.nodeValue)||workCur.has(b.firstChild?.nodeValue)) && node===a){
         if(a.nodeValue==='You are currently ')a.nodeValue='Вы сейчас ';
         return true;
       }
@@ -253,13 +269,13 @@
     if(parent.tagName==='P' && parent.childNodes.length===8){
       const [a,b,c,d,e,f,g,h]=parent.childNodes;
       if(textIs(a,'Sold ','Продано ') && tagIs(b,'B') && textIs(c,' for ',' за ') && tagIs(d,'SPAN') &&
-         textIs(e,', you now have space for',', теперь есть место для') && textIs(f,' ') &&
-         g?.nodeType===3 && textIs(h,' more divisions.',' больше департаментов.') &&
+         textIs(e,', you now have space for',', теперь есть место на') && textIs(f,' ') &&
+         g?.nodeType===3 && textIs(h,' more divisions.',' деп. больше.') &&
          [a,c,e,h].includes(node)){
         if(a.nodeValue==='Sold ')a.nodeValue='Продано ';
         if(c.nodeValue===' for ')c.nodeValue=' за ';
-        if(e.nodeValue===', you now have space for')e.nodeValue=', теперь есть место для';
-        if(h.nodeValue===' more divisions.')h.nodeValue=' больше департаментов.';
+        if(e.nodeValue===', you now have space for')e.nodeValue=', теперь есть место на';
+        if(h.nodeValue===' more divisions.')h.nodeValue=' деп. больше.';
         return true;
       }
     }
@@ -307,28 +323,16 @@
     // total of <money>." — activity phrases are dictionary predicates
     // ("Вы сейчас …") elsewhere, so this dialog is translated as a whole
     // shape with past-tense verbs instead.
-    const cwPhrases=new Map([
-      ['studying Computer Science','изучали Computer Science'],
-      ['taking a Data Structures course','проходили курс структур данных'],
-      ['taking a Networks course','проходили курс сетей'],
-      ['taking an Algorithms course','проходили курс алгоритмов'],
-      ['taking a Management course','проходили курс менеджмента'],
-      ['taking a Leadership course','проходили курс лидерства'],
-      ['training your strength at a gym','тренировали силу в спортзале'],
-      ['training your defense at a gym','тренировали защиту в спортзале'],
-      ['training your dexterity at a gym','тренировали ловкость в спортзале'],
-      ['training your agility at a gym','тренировали проворство в спортзале']
-    ]);
     if(children.length>=12){
       const c=children;
       const phrase=c[1]?.nodeValue;
-      const phraseOk=cwPhrases.has(phrase)||[...cwPhrases.values()].includes(phrase);
+      const past=workPhrases.get(phrase)?.[1];
+      const phraseOk=workPhrases.has(phrase)||workPast.has(phrase);
       if(textIs(c[0],'After ','Вы ') && phraseOk && textIs(c[2],' for',' в течение') && textIs(c[3],' ') &&
          c[4]?.nodeType===3 && textIs(c[5],', ') && tagIs(c[6],'BR') &&
          textIs(c[7],'you spent a total of ','потратив всего ') && tagIs(c[8],'SPAN') && textIs(c[9],'. ') &&
          tagIs(c[10],'BR') && tagIs(c[11],'BR') && [c[0],c[1],c[2],c[7]].includes(node)){
         if(c[0].nodeValue==='After ')c[0].nodeValue='Вы ';
-        const past=cwPhrases.get(phrase);
         if(past)c[1].nodeValue=past;
         if(c[2].nodeValue===' for')c[2].nodeValue=' в течение';
         if(c[7].nodeValue==='you spent a total of ')c[7].nodeValue='потратив всего ';
