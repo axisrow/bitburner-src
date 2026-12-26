@@ -90,7 +90,7 @@
       [/^Recent Errors \((\d+)\)$/u,(_,n)=>(ru.get('Recent Errors')||'Последние ошибки')+' ('+n+')'],
       [/^(\d+) Augmentations left$/u,(_,n)=>'Осталось аугментаций: '+n],
       [/^Unlocked Achievement:\s*["“](.+?)["”]$/u,(_,a)=>'Открыто достижение: «'+(ru.get(a)||a)+'»'],
-      [/^You\s+(?:are\s+)?currently\s+studying\s+(.+)$/u,(_,a)=>'Вы изучаете: '+(ru.get(a)||a)],
+      [/^You\s+(?:are\s+)?currently\s+studying\s+(.+)$/u,(_,a)=>'Вы сейчас '+(ru.get(a)||a)],
       [/^You['’]ve finished creating ([\w.-]+)!$/u,(_,a)=>'Вы создали '+a+'!'],
       [/^This message was saved as\s*(.*?)\s*onto your home computer\.$/u,(_,a)=>'Сообщение сохранено на домашнем компьютере: '+a+'.'],
       [/^Acquired\s*\((\d+\/\d+),\s*(\d+\/\d+) for Steam\)$/u,(_,a,b)=>'Получено ('+a+', в Steam '+b+')'],
@@ -204,6 +204,96 @@
     // prefix/value/reputation shape; standalone fragments aren't translated.
     if(!parent.matches?.('span.MuiTypography-root') || !parent.childNodes)return false;
     const children=Array.from(parent.childNodes);
+    // ClassWork finish dialog: "After <activity> for <time>, you spent a
+    // total of <money>." — activity phrases are dictionary predicates
+    // ("Вы сейчас …") elsewhere, so this dialog is translated as a whole
+    // shape with past-tense verbs instead.
+    const cwPhrases=new Map([
+      ['studying Computer Science','изучали Computer Science'],
+      ['taking a Data Structures course','проходили курс структур данных'],
+      ['taking a Networks course','проходили курс сетей'],
+      ['taking an Algorithms course','проходили курс алгоритмов'],
+      ['taking a Management course','проходили курс менеджмента'],
+      ['taking a Leadership course','проходили курс лидерства'],
+      ['training your strength at a gym','тренировали силу в спортзале'],
+      ['training your defense at a gym','тренировали защиту в спортзале'],
+      ['training your dexterity at a gym','тренировали ловкость в спортзале'],
+      ['training your agility at a gym','тренировали проворство в спортзале']
+    ]);
+    if(children.length>=12){
+      const c=children;
+      const phrase=c[1]?.nodeValue;
+      const phraseOk=cwPhrases.has(phrase)||[...cwPhrases.values()].includes(phrase);
+      if(textIs(c[0],'After ','Вы ') && phraseOk && textIs(c[2],' for',' в течение') && textIs(c[3],' ') &&
+         c[4]?.nodeType===3 && textIs(c[5],', ') && tagIs(c[6],'BR') &&
+         textIs(c[7],'you spent a total of ',', потратив всего ') && tagIs(c[8],'SPAN') && textIs(c[9],'. ') &&
+         tagIs(c[10],'BR') && tagIs(c[11],'BR') && [c[0],c[1],c[2],c[7]].includes(node)){
+        if(c[0].nodeValue==='After ')c[0].nodeValue='Вы ';
+        const past=cwPhrases.get(phrase);
+        if(past)c[1].nodeValue=past;
+        if(c[2].nodeValue===' for')c[2].nodeValue=' в течение';
+        if(c[7].nodeValue==='you spent a total of ')c[7].nodeValue=', потратив всего ';
+        return true;
+      }
+    }
+    // Stock market dialogs (BuyingAndSelling): buy / sell / short shapes.
+    // Connector fragments ("for", "of") are not safe as global keys, so each
+    // sentence is matched as a whole; shares, symbols and money stay as-is.
+    const stockTail=(g,h,i2,j)=>{
+      if(textIs(g,'. Paid','. Заплачено') && textIs(h,' ') && tagIs(i2,'SPAN') &&
+         textIs(j,' in commission fees.',' комиссии.')){
+        if(g.nodeValue==='. Paid')g.nodeValue='. Заплачено';
+        if(j.nodeValue===' in commission fees.')j.nodeValue=' комиссии.';
+        return true;
+      }
+      return false;
+    };
+    if(children.length===10){
+      const [a,b,c,d,e,f,g,h,i2,j]=children;
+      const headA=textIs(a,'Bought ','Куплено ')?'Куплено ':
+        textIs(a,'Bought a short position of ','Открыта короткая позиция на ')?'Открыта короткая позиция на ':null;
+      if(headA && b?.nodeType===3 && textIs(c,' shares of ',' акций ') && d?.nodeType===3 &&
+         textIs(e,' for ',' за ') && tagIs(f,'SPAN') && [a,c,e,g,j].includes(node) &&
+         stockTail(g,h,i2,j)){
+        if(a.nodeValue!=='Куплено ' && a.nodeValue!=='Открыта короткая позиция на ')a.nodeValue=headA;
+        if(c.nodeValue===' shares of ')c.nodeValue=' акций ';
+        if(e.nodeValue===' for ')e.nodeValue=' за ';
+        return true;
+      }
+    }
+    if(children.length===8){
+      const [a,b,c,d,e,f,g,h]=children;
+      const headA=textIs(a,'Sold ','Продано ')?'Продано ':
+        textIs(a,'Sold your short position of ','Продана короткая позиция на ')?'Продана короткая позиция на ':null;
+      if(headA && b?.nodeType===3 && textIs(c,' shares of ',' акций ') && d?.nodeType===3 &&
+         textIs(e,'. After commissions, you gained a total of','. После комиссий вы получили всего') &&
+         textIs(f,' ') && tagIs(g,'SPAN') && textIs(h,'.') && [a,c,e].includes(node)){
+        if(a.nodeValue!=='Продано ' && a.nodeValue!=='Продана короткая позиция на ')a.nodeValue=headA;
+        if(c.nodeValue===' shares of ')c.nodeValue=' акций ';
+        if(e.nodeValue==='. After commissions, you gained a total of')e.nodeValue='. После комиссий вы получили всего';
+        return true;
+      }
+    }
+    // Corporation: "<corp> has <n> of <m> divisions." and
+    // "Purchasing <amt> of <mat> will cost <money>."
+    if(children.length===6){
+      const [a,b,c,d,e,f]=children;
+      if(b?.nodeType===3 && textIs(b,' has ',': ') && c?.nodeType===3 && textIs(d,' of ',' из ') &&
+         f?.nodeType===3 && textIs(f,' divisions.',' департаментов.') && [b,d,f].includes(node)){
+        if(b.nodeValue===' has ')b.nodeValue=': ';
+        if(d.nodeValue===' of ')d.nodeValue=' из ';
+        if(f.nodeValue===' divisions.')f.nodeValue=' департаментов.';
+        return true;
+      }
+      if(textIs(a,'Purchasing ','Покупка ') && b?.nodeType===3 && textIs(c,' of ',' ед. ') &&
+         d?.nodeType===3 && textIs(e,' will cost ',' будет стоить ') && tagIs(f,'SPAN') &&
+         [a,c,e].includes(node)){
+        if(a.nodeValue==='Purchasing ')a.nodeValue='Покупка ';
+        if(c.nodeValue===' of ')c.nodeValue=' ед. ';
+        if(e.nodeValue===' will cost ')e.nodeValue=' будет стоить ';
+        return true;
+      }
+    }
     const expPairs=[
       [' hacking exp ',' опыта взлома '],
       [' strength exp ',' опыта силы '], [' defense exp ',' опыта защиты '],
