@@ -9,6 +9,23 @@
   const known = new Set(ru.values());
   const fixed = s => /^(?:[\w./-]+\.(?:js|jsx|ts|tsx|exe|script|lit|txt|msg|json|cct|md)|(?:[\w-]+\/)+[\w.-]+|ns(?:\.[\w]+)+\(?.*)$/u.test(s);
   const ruDuration = s => s.replace(/(\d+) (days?|hours?|minutes?|seconds?)/gu, (_,n,u) => n + ' ' + ({d:'дн.',h:'ч',m:'мин',s:'сек'})[u[0]]);
+  // Class/gym activity phrases, one place for both consumers: the WIP
+  // header uses the present form (dictionary predicate), the ClassWork
+  // finish dialog rewrites to the past form.
+  const workPhrases=new Map([
+    ['studying Computer Science',['изучаете Computer Science','изучали Computer Science']],
+    ['taking a Data Structures course',['проходите курс структур данных','проходили курс структур данных']],
+    ['taking a Networks course',['проходите курс сетей','проходили курс сетей']],
+    ['taking an Algorithms course',['проходите курс алгоритмов','проходили курс алгоритмов']],
+    ['taking a Management course',['проходите курс менеджмента','проходили курс менеджмента']],
+    ['taking a Leadership course',['проходите курс лидерства','проходили курс лидерства']],
+    ['training your strength at a gym',['тренируете силу в спортзале','тренировали силу в спортзале']],
+    ['training your defense at a gym',['тренируете защиту в спортзале','тренировали защиту в спортзале']],
+    ['training your dexterity at a gym',['тренируете ловкость в спортзале','тренировали ловкость в спортзале']],
+    ['training your agility at a gym',['тренируете проворство в спортзале','тренировали проворство в спортзале']]
+  ]);
+  const workCur=new Set([...workPhrases.values()].map(v=>v[0]));
+  const workPast=new Set([...workPhrases.values()].map(v=>v[1]));
   const augmentationEffects = new Map([
     ["all skills", "ко всем навыкам"],
     ["hacking skill", "к навыку взлома"],
@@ -90,7 +107,7 @@
       [/^Recent Errors \((\d+)\)$/u,(_,n)=>(ru.get('Recent Errors')||'Последние ошибки')+' ('+n+')'],
       [/^(\d+) Augmentations left$/u,(_,n)=>'Осталось аугментаций: '+n],
       [/^Unlocked Achievement:\s*["“](.+?)["”]$/u,(_,a)=>'Открыто достижение: «'+(ru.get(a)||a)+'»'],
-      [/^You\s+(?:are\s+)?currently\s+studying\s+(.+)$/u,(_,a)=>'Вы изучаете: '+(ru.get(a)||a)],
+      [/^You\s+(?:are\s+)?currently\s+studying\s+(.+)$/u,(_,a)=>'Вы сейчас '+(ru.get(a)||a)],
       [/^You['’]ve finished creating ([\w.-]+)!$/u,(_,a)=>'Вы создали '+a+'!'],
       [/^This message was saved as\s*(.*?)\s*onto your home computer\.$/u,(_,a)=>'Сообщение сохранено на домашнем компьютере: '+a+'.'],
       [/^Acquired\s*\((\d+\/\d+),\s*(\d+\/\d+) for Steam\)$/u,(_,a,b)=>'Получено ('+a+', в Steam '+b+')'],
@@ -199,11 +216,193 @@
       if(node.nodeValue===pair[0])node.nodeValue=pair[1];
       return true;
     }
+    // Corporation sentences render in plain <Typography> (a <p>), not the
+    // dialog span: "<corp> has <n> of <m> divisions." and
+    // "Purchasing <amt> of <mat> will cost <money>."
+    if(parent.tagName==='P' && parent.childNodes.length===6){
+      const [a,b,c,d,e,f]=parent.childNodes;
+      if(b?.nodeType===3 && textIs(b,' has ',': ') && c?.nodeType===3 && textIs(d,' of ',' из ') &&
+         f?.nodeType===3 && textIs(f,' divisions.',' департаментов.') && [b,d,f].includes(node)){
+        if(b.nodeValue===' has ')b.nodeValue=': ';
+        if(d.nodeValue===' of ')d.nodeValue=' из ';
+        if(f.nodeValue===' divisions.')f.nodeValue=' департаментов.';
+        return true;
+      }
+      if(textIs(a,'Purchasing ','Покупка ') && b?.nodeType===3 && textIs(c,' of ',' ед. ') &&
+         d?.nodeType===3 && textIs(e,' will cost ',' будет стоить ') && tagIs(f,'SPAN') &&
+         [a,c,e].includes(node)){
+        if(a.nodeValue==='Purchasing ')a.nodeValue='Покупка ';
+        if(c.nodeValue===' of ')c.nodeValue=' ед. ';
+        if(e.nodeValue===' will cost ')e.nodeValue=' будет стоить ';
+        return true;
+      }
+    }
+    // WorkInProgress class/gym header: "You are currently <b><activity></b>."
+    // rendered in <Typography variant="h6"> — activity phrases are
+    // dictionary predicates; the lead node is not a key.
+    if(parent.tagName==='H6' && parent.childNodes.length===2){
+      const [a,b]=parent.childNodes;
+      if(textIs(a,'You are currently ','Вы сейчас ') && tagIs(b,'B') && b.childNodes.length===1 &&
+         (workPhrases.has(b.firstChild?.nodeValue)||workCur.has(b.firstChild?.nodeValue)) && node===a){
+        if(a.nodeValue==='You are currently ')a.nodeValue='Вы сейчас ';
+        return true;
+      }
+    }
+    // Sleeve covenant: "Purchase an additional Sleeve. … You can purchase
+    // a total of <n> from <faction>." — the lead text is a dictionary key
+    // and may already be translated by it; only "from" needs the shape.
+    if(parent.tagName==='P' && parent.childNodes.length===5){
+      const [a,b,c,d,e]=parent.childNodes;
+      const covEN='Purchase an additional Sleeve. These Duplicate Sleeves are permanent (they persist through BitNodes). You can purchase a total of';
+      const covRU=ru.get(covEN)||ru.get(covEN+' ');
+      if(a?.nodeType===3 && (compact(a.nodeValue)===covEN||a.nodeValue===covRU) && b?.nodeType===3 &&
+         textIs(c,' from ',' у ') && d?.nodeType===3 && textIs(e,'.') && [a,c].includes(node)){
+        if(compact(a.nodeValue)===covEN)a.nodeValue=(covRU||a.nodeValue)+' ';
+        if(c.nodeValue===' from ')c.nodeValue=' у ';
+        return true;
+      }
+    }
+    // SellDivisionModal: "Sold <division> for <money>, you now have space
+    // for <n> more divisions." — dialogBoxCreate receives a whole
+    // <Typography> (a <p>) nested in AlertManager's span, so the nodes'
+    // parent is that p; division name is bold, money a span.
+    if(parent.tagName==='P' && parent.childNodes.length===8){
+      const [a,b,c,d,e,f,g,h]=parent.childNodes;
+      if(textIs(a,'Sold ','Продано ') && tagIs(b,'B') && textIs(c,' for ',' за ') && tagIs(d,'SPAN') &&
+         textIs(e,', you now have space for',', теперь есть место на') && textIs(f,' ') &&
+         g?.nodeType===3 && textIs(h,' more divisions.',' деп. больше.') &&
+         [a,c,e,h].includes(node)){
+        if(a.nodeValue==='Sold ')a.nodeValue='Продано ';
+        if(c.nodeValue===' for ')c.nodeValue=' за ';
+        if(e.nodeValue===', you now have space for')e.nodeValue=', теперь есть место на';
+        if(h.nodeValue===' more divisions.')h.nodeValue=' деп. больше.';
+        return true;
+      }
+    }
+    // Infiltration victory headline (MUI variant="h5") — member and
+    // non-member variants; rep and faction values stay untouched.
+    if(parent.tagName==='H5'){
+      const k=parent.childNodes;
+      const tradeRU='можете обменять найденные вами секретные сведения на деньги или репутацию.';
+      if(k.length===9 && textIs(k[0],'You','Вы') && textIs(k[1],' ') &&
+         textIs(k[2],'have gained ','получили ') && k[3]?.nodeType===3 &&
+         textIs(k[4],' rep for ',' репутации за ') && k[5]?.nodeType===3 && textIs(k[6],' and',' и ') &&
+         textIs(k[7],' ') && textIs(k[8],'can trade the confidential information you found for money or reputation.',tradeRU) &&
+         [k[0],k[2],k[4],k[6],k[8]].includes(node)){
+        if(k[0].nodeValue==='You')k[0].nodeValue='Вы';
+        if(k[2].nodeValue==='have gained ')k[2].nodeValue='получили ';
+        if(k[4].nodeValue===' rep for ')k[4].nodeValue=' репутации за ';
+        if(k[6].nodeValue===' and')k[6].nodeValue=' и';
+        if(k[8].nodeValue.startsWith('can trade'))k[8].nodeValue=tradeRU;
+        return true;
+      }
+      if(k.length===3 && textIs(k[0],'You','Вы') && textIs(k[1],' ') &&
+         textIs(k[2],'can trade the confidential information you found for money or reputation.',tradeRU) &&
+         [k[0],k[2]].includes(node)){
+        if(k[0].nodeValue==='You')k[0].nodeValue='Вы';
+        if(k[2].nodeValue.startsWith('can trade'))k[2].nodeValue=tradeRU;
+        return true;
+      }
+    }
+    // Tutorial reading-list items: "The <link> contains <tail>." — the
+    // article is dropped so the localized link text leads the sentence.
+    if(parent.tagName==='LI' && parent.childNodes.length===3){
+      const [a,b,c]=parent.childNodes;
+      if(a?.nodeType===3 && a.nodeValue==='The ' && b?.nodeType===1 &&
+         c?.nodeType===3 && c.nodeValue.startsWith(' contains ') && node===a){
+        a.nodeValue='';
+        return true;
+      }
+    }
     // AlertManager renders the exact ClassWork/FactionWork JSX fragments in
     // one Typography span. Match every adjacent row or the complete faction
     // prefix/value/reputation shape; standalone fragments aren't translated.
     if(!parent.matches?.('span.MuiTypography-root') || !parent.childNodes)return false;
     const children=Array.from(parent.childNodes);
+    // ClassWork finish dialog: "After <activity> for <time>, you spent a
+    // total of <money>." — activity phrases are dictionary predicates
+    // ("Вы сейчас …") elsewhere, so this dialog is translated as a whole
+    // shape with past-tense verbs instead.
+    if(children.length>=12){
+      const c=children;
+      const phrase=c[1]?.nodeValue;
+      const past=workPhrases.get(phrase)?.[1];
+      const phraseOk=workPhrases.has(phrase)||workPast.has(phrase);
+      if(textIs(c[0],'After ','Вы ') && phraseOk && textIs(c[2],' for',' в течение') && textIs(c[3],' ') &&
+         c[4]?.nodeType===3 && textIs(c[5],', ') && tagIs(c[6],'BR') &&
+         textIs(c[7],'you spent a total of ','потратив всего ') && tagIs(c[8],'SPAN') && textIs(c[9],'. ') &&
+         tagIs(c[10],'BR') && tagIs(c[11],'BR') && [c[0],c[1],c[2],c[7]].includes(node)){
+        if(c[0].nodeValue==='After ')c[0].nodeValue='Вы ';
+        if(past)c[1].nodeValue=past;
+        if(c[2].nodeValue===' for')c[2].nodeValue=' в течение';
+        if(c[7].nodeValue==='you spent a total of ')c[7].nodeValue='потратив всего ';
+        return true;
+      }
+    }
+    // Stock market dialogs (BuyingAndSelling): buy / sell / short shapes.
+    // Connector fragments ("for", "of") are not safe as global keys, so each
+    // sentence is matched as a whole; shares, symbols and money stay as-is.
+    const stockTail=(g,h,i2,j)=>{
+      if(textIs(g,'. Paid','. Заплачено') && textIs(h,' ') && tagIs(i2,'SPAN') &&
+         textIs(j,' in commission fees.',' комиссии.')){
+        if(g.nodeValue==='. Paid')g.nodeValue='. Заплачено';
+        if(j.nodeValue===' in commission fees.')j.nodeValue=' комиссии.';
+        return true;
+      }
+      return false;
+    };
+    if(children.length===10){
+      const [a,b,c,d,e,f,g,h,i2,j]=children;
+      if(textIs(a,'Bought ','Куплено ') && b?.nodeType===3 && textIs(c,' shares of ',' акций ') && d?.nodeType===3 &&
+         textIs(e,' for ',' за ') && tagIs(f,'SPAN') && [a,c,e,g,j].includes(node) &&
+         stockTail(g,h,i2,j)){
+        if(a.nodeValue==='Bought ')a.nodeValue='Куплено ';
+        if(c.nodeValue===' shares of ')c.nodeValue=' акций ';
+        if(e.nodeValue===' for ')e.nodeValue=' за ';
+        return true;
+      }
+    }
+    // Short buy renders as 9 nodes: ".\n Paid" is one text node here.
+    if(children.length===9){
+      const [a,b,c,d,e,f,g,h,i2]=children;
+      if(textIs(a,'Bought a short position of ','Открыта короткая позиция на ') && b?.nodeType===3 &&
+         textIs(c,' shares of ',' акций ') && d?.nodeType===3 && textIs(e,' for ',' за ') && tagIs(f,'SPAN') &&
+         textIs(g,'. Paid ','. Заплачено ') && tagIs(h,'SPAN') &&
+         textIs(i2,' in commission fees.',' комиссии.') && [a,c,e,g,i2].includes(node)){
+        if(a.nodeValue==='Bought a short position of ')a.nodeValue='Открыта короткая позиция на ';
+        if(c.nodeValue===' shares of ')c.nodeValue=' акций ';
+        if(e.nodeValue===' for ')e.nodeValue=' за ';
+        if(g.nodeValue==='. Paid ')g.nodeValue='. Заплачено ';
+        if(i2.nodeValue===' in commission fees.')i2.nodeValue=' комиссии.';
+        return true;
+      }
+    }
+    // Short sell renders as 6 nodes: no {" "} spacer and no trailing period.
+    if(children.length===6){
+      const [a,b,c,d,e,f]=children;
+      if(textIs(a,'Sold your short position of ','Продана короткая позиция на ') && b?.nodeType===3 &&
+         textIs(c,' shares of ',' акций ') && d?.nodeType===3 &&
+         textIs(e,'. After commissions, you gained a total of ','. После комиссий вы получили всего ') &&
+         tagIs(f,'SPAN') && [a,c,e].includes(node)){
+        if(a.nodeValue==='Sold your short position of ')a.nodeValue='Продана короткая позиция на ';
+        if(c.nodeValue===' shares of ')c.nodeValue=' акций ';
+        if(e.nodeValue==='. After commissions, you gained a total of ')e.nodeValue='. После комиссий вы получили всего ';
+        return true;
+      }
+    }
+    if(children.length===8){
+      const [a,b,c,d,e,f,g,h]=children;
+      const headA=textIs(a,'Sold ','Продано ')?'Продано ':
+        textIs(a,'Sold your short position of ','Продана короткая позиция на ')?'Продана короткая позиция на ':null;
+      if(headA && b?.nodeType===3 && textIs(c,' shares of ',' акций ') && d?.nodeType===3 &&
+         textIs(e,'. After commissions, you gained a total of','. После комиссий вы получили всего') &&
+         textIs(f,' ') && tagIs(g,'SPAN') && textIs(h,'.') && [a,c,e].includes(node)){
+        if(a.nodeValue!=='Продано ' && a.nodeValue!=='Продана короткая позиция на ')a.nodeValue=headA;
+        if(c.nodeValue===' shares of ')c.nodeValue=' акций ';
+        if(e.nodeValue==='. After commissions, you gained a total of')e.nodeValue='. После комиссий вы получили всего';
+        return true;
+      }
+    }
     const expPairs=[
       [' hacking exp ',' опыта взлома '],
       [' strength exp ',' опыта силы '], [' defense exp ',' опыта защиты '],
