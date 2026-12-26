@@ -220,6 +220,18 @@
         return true;
       }
     }
+    // WorkInProgress class/gym header: "You are currently <b><activity></b>."
+    // Activity phrases are dictionary predicates; the lead node is not a key.
+    if(parent.tagName==='P' && parent.childNodes.length===2){
+      const [a,b]=parent.childNodes;
+      const wpEN=['studying Computer Science','taking a Data Structures course','taking a Leadership course','taking a Management course','taking a Networks course','taking an Algorithms course','training your agility at a gym','training your defense at a gym','training your dexterity at a gym','training your strength at a gym'];
+      const wpRU=['изучаете Computer Science','проходите курс структур данных','проходите курс лидерства','проходите курс менеджмента','проходите курс сетей','проходите курс алгоритмов','тренируете проворство в спортзале','тренируете защиту в спортзале','тренируете ловкость в спортзале','тренируете силу в спортзале'];
+      if(textIs(a,'You are currently ','Вы сейчас ') && tagIs(b,'B') && b.childNodes.length===1 &&
+         (wpEN.includes(b.firstChild?.nodeValue)||wpRU.includes(b.firstChild?.nodeValue)) && node===a){
+        if(a.nodeValue==='You are currently ')a.nodeValue='Вы сейчас ';
+        return true;
+      }
+    }
     // Sleeve covenant: "Purchase an additional Sleeve. … You can purchase
     // a total of <n> from <faction>." — the lead text is a dictionary key
     // and may already be translated by it; only "from" needs the shape.
@@ -231,6 +243,23 @@
          textIs(c,' from ',' у ') && d?.nodeType===3 && textIs(e,'.') && [a,c].includes(node)){
         if(compact(a.nodeValue)===covEN)a.nodeValue=(covRU||a.nodeValue)+' ';
         if(c.nodeValue===' from ')c.nodeValue=' у ';
+        return true;
+      }
+    }
+    // SellDivisionModal: "Sold <division> for <money>, you now have space
+    // for <n> more divisions." — dialogBoxCreate receives a whole
+    // <Typography> (a <p>) nested in AlertManager's span, so the nodes'
+    // parent is that p; division name is bold, money a span.
+    if(parent.tagName==='P' && parent.childNodes.length===8){
+      const [a,b,c,d,e,f,g,h]=parent.childNodes;
+      if(textIs(a,'Sold ','Продано ') && tagIs(b,'B') && textIs(c,' for ',' за ') && tagIs(d,'SPAN') &&
+         textIs(e,', you now have space for',', теперь есть место для') && textIs(f,' ') &&
+         g?.nodeType===3 && textIs(h,' more divisions.',' больше департаментов.') &&
+         [a,c,e,h].includes(node)){
+        if(a.nodeValue==='Sold ')a.nodeValue='Продано ';
+        if(c.nodeValue===' for ')c.nodeValue=' за ';
+        if(e.nodeValue===', you now have space for')e.nodeValue=', теперь есть место для';
+        if(h.nodeValue===' more divisions.')h.nodeValue=' больше департаментов.';
         return true;
       }
     }
@@ -367,21 +396,6 @@
         if(a.nodeValue!=='Продано ' && a.nodeValue!=='Продана короткая позиция на ')a.nodeValue=headA;
         if(c.nodeValue===' shares of ')c.nodeValue=' акций ';
         if(e.nodeValue==='. After commissions, you gained a total of')e.nodeValue='. После комиссий вы получили всего';
-        return true;
-      }
-    }
-    // SellDivisionModal: "Sold <division> for <money>, you now have space
-    // for <n> more divisions." — division name is bold, money a span.
-    if(children.length===8){
-      const [a,b,c,d,e,f,g,h]=children;
-      if(textIs(a,'Sold ','Продано ') && tagIs(b,'B') && textIs(c,' for ',' за ') && tagIs(d,'SPAN') &&
-         textIs(e,', you now have space for',', теперь есть место для') && textIs(f,' ') &&
-         g?.nodeType===3 && textIs(h,' more divisions.',' больше департаментов.') &&
-         [a,c,e,h].includes(node)){
-        if(a.nodeValue==='Sold ')a.nodeValue='Продано ';
-        if(c.nodeValue===' for ')c.nodeValue=' за ';
-        if(e.nodeValue===', you now have space for')e.nodeValue=', теперь есть место для';
-        if(h.nodeValue===' more divisions.')h.nodeValue=' больше департаментов.';
         return true;
       }
     }
