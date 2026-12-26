@@ -128,7 +128,30 @@ for(let i=0;i<5;i++){
 }
 check(initialClass.textContent.includes('Всего заработано: '),true,'class header');
 check(initialClass.textContent.includes('1.2k опыта взлома'),true,'class hacking row');
+check(initialClass.textContent.startsWith('Вы тренировали силу в спортзале в течение 3 сек, потратив всего $300.'),true,'class head sentence');
 checkStable('class dialog');
+const stockSrc=load('src/StockMarket/BuyingAndSelling.tsx');
+const stockFrags=[];
+for(const m of stockSrc.matchAll(/dialogBoxCreate\(\s*(<>[\s\S]*?<\/>)\s*,?\s*\);/gu))stockFrags.push(m[1]);
+const stockCases=[
+  ['Bought {formatShares(shares)} shares of','Куплено 10.000 акций ECP за $1.000k. Заплачено $100.000k комиссии.'],
+  ['Sold {formatShares(shares)} shares of','Продано 10.000 акций ECP. После комиссий вы получили всего $5.000k.'],
+  ['Bought a short position of','Открыта короткая позиция на 10.000 акций ECP за $1.000k. Заплачено $100.000k комиссии.'],
+  ['Sold your short position of','Продана короткая позиция на 10.000 акций ECP. После комиссий вы получили всего $900.000k'],
+];
+for(const [marker,expected] of stockCases){
+  const frag=stockFrags.find(x=>x.includes(marker));
+  assert(frag,marker+' dialog fragment changed in source');
+  render('<Typography component="span">'+frag+'</Typography>',{
+    formatShares:()=>'10.000',shares:10000,stock:{symbol:'ECP'},
+    StockMarketConstants:{StockMarketCommission:'100.000k'},
+    totalPrice:'1.000k',gains:'5.000k',totalGain:'900.000k',Money,
+  });
+  scan(root);
+  const stockEl=root.querySelector('.MuiTypography-root');
+  check(stockEl.textContent,expected,'stock '+marker);
+  checkStable('stock '+marker);
+}
 const factionFragment=load('src/Work/FactionWork.tsx').match(/dialogBoxCreate\(\s*(<>[\s\S]*?<\/>),/)[1];
 const Reputation=({reputation})=>React.createElement('span',null,reputation);
 for(const name of ['CyberSec','Strength','Tian Di Hui']){
